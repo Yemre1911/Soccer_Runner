@@ -18,6 +18,9 @@ public abstract class BaseOpponent : MonoBehaviour
     // State name hash (Animator state adın tam "Run" olmalı)
     protected static readonly int RunStateHash = Animator.StringToHash("Run");
 
+    // Ortak mobil-dostu gölge ve koşu tozu sistemi.
+    protected RunnerCharacterVFX visualFX;
+
     // Pooling reset için
     private bool _initRoutineRunning;
 
@@ -59,6 +62,13 @@ public abstract class BaseOpponent : MonoBehaviour
             animator.speed = 1f;
             animator.enabled = true;
         }
+
+        RunnerCharacterVFX.CharacterProfile profile = this is SlidingOpponent
+            ? RunnerCharacterVFX.CharacterProfile.SlidingOpponent
+            : RunnerCharacterVFX.CharacterProfile.Opponent;
+
+        visualFX = RunnerCharacterVFX.Ensure(gameObject, profile);
+        visualFX?.SetRuntimeActive(false);
     }
 
     /// <summary>
@@ -67,6 +77,7 @@ public abstract class BaseOpponent : MonoBehaviour
     public virtual void Initialize(Transform playerTransform)
     {
         targetPlayer = playerTransform;
+        visualFX?.SetRuntimeActive(true);
 
         if (animator)
         {
@@ -115,6 +126,7 @@ public abstract class BaseOpponent : MonoBehaviour
     public virtual void OnDespawned()
     {
         targetPlayer = null;
+        visualFX?.SetRuntimeActive(false);
 
         if (animator)
         {

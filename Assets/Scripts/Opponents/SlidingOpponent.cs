@@ -64,6 +64,9 @@ public class SlidingOpponent : BaseOpponent
 
         // Yeni sistem: DoSlide trigger
         TriggerSlide();
+
+        // Normal koşu tozundan farklı, daha belirgin ve uzun slide trail.
+        visualFX?.SetSliding(true);
     }
 
     private void ResetSlideState()
@@ -77,6 +80,7 @@ public class SlidingOpponent : BaseOpponent
         }
 
         transform.rotation = originalRotation;
+        visualFX?.SetSliding(false);
     }
 
     public override void OnDespawned()

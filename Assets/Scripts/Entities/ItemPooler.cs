@@ -71,6 +71,11 @@ public class ItemPooler : MonoBehaviour
         if (!item) item = go.AddComponent<PooledItem>();
         item.Bind(this, id);
 
+        // Audience projectiles havada ilerlediği için pickup sunum efektlerine dahil edilmez.
+        // Coin, booster, ability ve gem prefabları tek noktadan parıltı + blob shadow kazanır.
+        if (!id.StartsWith("aud_", StringComparison.OrdinalIgnoreCase))
+            PickupPresentationFX.Ensure(go, id);
+
         return go;
     }
 

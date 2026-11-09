@@ -4,7 +4,7 @@ using UnityEngine;
 public class CameraDynamicFOV : MonoBehaviour
 {
     [Header("FOV Ayarları")]
-    [SerializeField] private float _baseFOV = 60f;      // Normal FOV
+    [SerializeField] private float _baseFOV = 52f;      // Normal FOV
     [SerializeField] private float _maxFOV = 75f;       // Ulaşılabilecek Max FOV
     [SerializeField] private float _smoothTime = 0.2f;  // Hedefe kaç saniyede varsın? (Düşük = Çok Hızlı)
 

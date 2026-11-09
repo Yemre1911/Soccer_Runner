@@ -153,8 +153,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 898fec894df1b7847930b1b0d2e40b8c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlidingOpponent
-  speed: 20
+  speed: 15
   targetPlayer: {fileID: 0}
   animator: {fileID: 4797810734022215521}
+  scaleAnimatorSpeed: 1
+  worldSpeedReference: 10
+  animatorSpeedMultiplier: 1
+  animatorSpeedMin: 0.85
+  animatorSpeedMax: 1.75
+  syncMoveSpeedToWorld: 1
+  worldSpeedReferenceOverride: 0
+  moveSyncMultiplier: 1
+  moveSyncExponent: 1
   triggerDistance: 10
   curveStrength: 0.35

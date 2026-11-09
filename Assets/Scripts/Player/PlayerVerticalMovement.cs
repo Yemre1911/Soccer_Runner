@@ -36,6 +36,13 @@ public class PlayerVerticalMovement : MonoBehaviour, IJumper
     private void Awake()
     {
         RecalculateJumpPhysics();
+
+        // Oyuncu gölgesi ve zemin temasına duyarlı koşu tozu.
+        RunnerCharacterVFX playerVfx = RunnerCharacterVFX.Ensure(
+            gameObject,
+            RunnerCharacterVFX.CharacterProfile.Player,
+            this);
+        playerVfx?.SetRuntimeActive(true);
     }
 
     private void Update()

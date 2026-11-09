@@ -82,7 +82,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Texture2D:
-        m_Texture: {fileID: 2800000, guid: 623941c4892bd11418dd2ed6659ed88d, type: 3}
+        m_Texture: {fileID: 2800000, guid: f67bc74d1da1e0743b066938fd664c46, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
@@ -131,12 +131,12 @@ Material:
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
-    - _TileStrenght: 5
+    - _TileStrenght: 1.99
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
-    - _metallic: 0.28
-    - _smoothness: 0.21
+    - _metallic: 0.23
+    - _smoothness: 0.22
     m_Colors:
     - _BaseColor: {r: 0.79367924, g: 1, b: 0.745283, a: 1}
     - _Color: {r: 0.7936793, g: 1, b: 0.745283, a: 1}
