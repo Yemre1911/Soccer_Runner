@@ -1,152 +1,4 @@
 /*using UnityEngine;
-
-public class PlayerSprint : MonoBehaviour, ISprinter
-{
-    [Header("Sprint Ayarları")]
-    [SerializeField] private float sprintMultiplier = 1.85f;
-
-    [Tooltip("Sprinte geçiş hızı. 3.5 yaklaşık 0.24 saniyede tam sprinte çıkar.")]
-    [SerializeField] private float acceleration = 3.5f;
-
-    [Tooltip("Sprintten normal hıza dönüş hızı.")]
-    [SerializeField] private float deceleration = 5f;
-
-
-    [Header("Sprint VFX")]
-    [Tooltip("Main Camera altında bulunan Speed Lines Particle System.")]
-    [SerializeField] private ParticleSystem sprintSpeedLines;
-
-
-    private float _targetMultiplier = 1f;
-    private float _currentMultiplier = 1f;
-
-
-    public bool IsSprinting { get; private set; }
-
-
-    private void Awake()
-    {
-        _currentMultiplier = 1f;
-        _targetMultiplier = 1f;
-        IsSprinting = false;
-
-        // Oyun başlarken kesinlikle kapalı olsun.
-        if (sprintSpeedLines != null)
-        {
-            sprintSpeedLines.Stop(
-                true,
-                ParticleSystemStopBehavior.StopEmittingAndClear
-            );
-        }
-    }
-
-
-    private void Update()
-    {
-        if (Mathf.Approximately(_currentMultiplier, _targetMultiplier))
-            return;
-
-
-        float changeSpeed =
-            IsSprinting
-                ? acceleration
-                : deceleration;
-
-
-        _currentMultiplier = Mathf.MoveTowards(
-            _currentMultiplier,
-            _targetMultiplier,
-            changeSpeed * Time.deltaTime
-        );
-
-
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.SetSpeedMultiplier(
-                _currentMultiplier
-            );
-        }
-    }
-
-
-    public void StartSprint()
-    {
-        // Aynı komut tekrar tekrar gelirse hiçbir şey yapma.
-        if (IsSprinting)
-            return;
-
-
-        IsSprinting = true;
-        _targetMultiplier = sprintMultiplier;
-
-
-        // ---------------------------------------------------------
-        // SPEED LINES
-        // ---------------------------------------------------------
-
-        if (sprintSpeedLines != null)
-        {
-            if (!sprintSpeedLines.isPlaying)
-            {
-                sprintSpeedLines.Play(true);
-            }
-        }
-    }
-
-
-    public void StopSprint()
-    {
-        // State'i her durumda normale döndür.
-        IsSprinting = false;
-        _targetMultiplier = 1f;
-
-
-        // ---------------------------------------------------------
-        // SPEED LINES
-        //
-        // StopEmitting kullanıyoruz.
-        // Mevcut çizgiler lifetime'larını tamamlayıp kaybolacak.
-        // Yeni particle üretilmeyecek.
-        // ---------------------------------------------------------
-
-        if (sprintSpeedLines != null)
-        {
-            sprintSpeedLines.Stop(
-                true,
-                ParticleSystemStopBehavior.StopEmitting
-            );
-        }
-    }
-
-
-    private void OnDisable()
-    {
-        IsSprinting = false;
-
-        _targetMultiplier = 1f;
-        _currentMultiplier = 1f;
-
-
-        if (GameManager.Instance != null)
-        {
-            GameManager.Instance.SetSpeedMultiplier(1f);
-        }
-
-
-        // Script disable olursa / Game Over olursa
-        // bütün sprint particle'larını direkt temizle.
-        if (sprintSpeedLines != null)
-        {
-            sprintSpeedLines.Stop(
-                true,
-                ParticleSystemStopBehavior.StopEmittingAndClear
-            );
-        }
-    }
-}*/
-
-
-using UnityEngine;
 using UnityEngine.UI;
 
 public class PlayerSprint : MonoBehaviour, ISprinter
@@ -740,5 +592,605 @@ public class PlayerSprint : MonoBehaviour, ISprinter
         }
 
         StopSprintParticles(true);
+    }
+}
+*/
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class PlayerSprint : MonoBehaviour, ISprinter
+{
+    // =========================================================
+    // SPRINT SETTINGS
+    // =========================================================
+
+    [Header("Sprint Ayarlari")]
+
+    [SerializeField] private float sprintMultiplier = 1.85f;
+    [SerializeField] private float acceleration = 3.5f;
+    [SerializeField] private float deceleration = 5f;
+
+
+    // =========================================================
+    // ENERGY SETTINGS
+    // =========================================================
+
+    [Header("Enerji Sistemi")]
+
+    [Min(1f)]
+    [SerializeField] private float maxEnergy = 100f;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float startingEnergyRatio = 1f;
+
+    [Min(0f)]
+    [SerializeField] private float energyDrainPerSecond = 25f;
+
+    [Min(0f)]
+    [SerializeField] private float energyRegenPerSecond = 10f;
+
+
+    // =========================================================
+    // ENERGY UI
+    // =========================================================
+
+    [Header("Energy UI")]
+
+    [Tooltip("Karakter altindaki enerji gostergesi.")]
+    public Image energyFilledImage;
+
+    [Tooltip("Ikinci enerji gostergesi.")]
+    [SerializeField]
+    private Image sprintEnergyFilledImage;
+
+
+    // =========================================================
+    // SPRINT VFX
+    // =========================================================
+
+    [Header("Sprint VFX")]
+
+    [SerializeField]
+    private ParticleSystem sprintSpeedLines;
+
+    [SerializeField]
+    private ParticleSystem sprintDust;
+
+
+    // =========================================================
+    // DUST SETTINGS
+    // =========================================================
+
+    [Header("Dust Settings")]
+
+    [SerializeField]
+    private bool forceDustLoop = true;
+
+    [SerializeField]
+    private bool forceDustEmission = true;
+
+    [SerializeField]
+    private bool debugDust = false;
+
+
+    // =========================================================
+    // RUNTIME DATA
+    // =========================================================
+
+    private float _currentMultiplier = 1f;
+    private float _targetMultiplier = 1f;
+
+    private float _currentEnergy;
+
+    private bool _mustReleaseBeforeNextSprint;
+    private bool _warnedMissingDust;
+    private bool _warnedInactiveDust;
+
+    public bool IsSprinting { get; private set; }
+
+    public float CurrentEnergy => _currentEnergy;
+    public float MaxEnergy => maxEnergy;
+
+    public float NormalizedEnergy =>
+        Mathf.Clamp01(
+            _currentEnergy / Mathf.Max(1f, maxEnergy)
+        );
+
+
+    // =========================================================
+    // INITIALIZATION
+    // =========================================================
+
+    private void Awake()
+    {
+        _currentMultiplier = 1f;
+        _targetMultiplier = 1f;
+
+        IsSprinting = false;
+        _mustReleaseBeforeNextSprint = false;
+
+        maxEnergy = Mathf.Max(1f, maxEnergy);
+
+        _currentEnergy =
+            maxEnergy * startingEnergyRatio;
+
+        ResolveDustReference();
+
+        StopSprintParticles(true);
+
+        RefreshEnergyUI();
+    }
+
+
+    // =========================================================
+    // UPDATE
+    // =========================================================
+
+    private void Update()
+    {
+        float dt = Time.deltaTime;
+
+        if (dt <= 0f)
+            return;
+
+        UpdateEnergy(dt);
+
+        UpdateSprintSpeed(dt);
+    }
+
+
+    // =========================================================
+    // ENERGY UPDATE
+    // =========================================================
+
+    private void UpdateEnergy(float dt)
+    {
+        float previousEnergy = _currentEnergy;
+
+        if (IsSprinting)
+        {
+            _currentEnergy = Mathf.Max(
+                0f,
+                _currentEnergy - energyDrainPerSecond * dt
+            );
+
+            if (_currentEnergy <= 0f)
+            {
+                _mustReleaseBeforeNextSprint = true;
+
+                SetSprintState(false);
+            }
+        }
+        else
+        {
+            _currentEnergy = Mathf.Min(
+                maxEnergy,
+                _currentEnergy + energyRegenPerSecond * dt
+            );
+        }
+
+        if (!Mathf.Approximately(
+                previousEnergy,
+                _currentEnergy))
+        {
+            RefreshEnergyUI();
+        }
+    }
+
+
+    // =========================================================
+    // SPRINT START
+    // =========================================================
+
+    public void StartSprint()
+    {
+        if (!isActiveAndEnabled)
+            return;
+
+        if (IsSprinting)
+            return;
+
+        if (_mustReleaseBeforeNextSprint)
+            return;
+
+        if (_currentEnergy <= 0f)
+        {
+            _mustReleaseBeforeNextSprint = true;
+            return;
+        }
+
+        SetSprintState(true);
+    }
+
+
+    // =========================================================
+    // SPRINT STOP
+    // =========================================================
+
+    public void StopSprint()
+    {
+        _mustReleaseBeforeNextSprint = false;
+
+        SetSprintState(false);
+    }
+
+
+    // =========================================================
+    // SPRINT STATE
+    // =========================================================
+
+    private void SetSprintState(bool sprinting)
+    {
+        if (IsSprinting == sprinting)
+            return;
+
+        IsSprinting = sprinting;
+
+        _targetMultiplier =
+            sprinting ? sprintMultiplier : 1f;
+
+        if (sprinting)
+        {
+            StartSprintParticles();
+        }
+        else
+        {
+            StopSprintParticles(false);
+        }
+    }
+
+
+    // =========================================================
+    // SPRINT SPEED
+    // =========================================================
+
+    private void UpdateSprintSpeed(float dt)
+    {
+        if (Mathf.Approximately(
+                _currentMultiplier,
+                _targetMultiplier))
+        {
+            return;
+        }
+
+        float changeSpeed =
+            IsSprinting ? acceleration : deceleration;
+
+        _currentMultiplier = Mathf.MoveTowards(
+            _currentMultiplier,
+            _targetMultiplier,
+            changeSpeed * dt
+        );
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.SetSpeedMultiplier(
+                _currentMultiplier
+            );
+        }
+    }
+
+
+    // =========================================================
+    // ENERGY UI - ONLY FILL AMOUNT
+    // =========================================================
+
+    private void RefreshEnergyUI()
+    {
+        float ratio = NormalizedEnergy;
+
+        if (energyFilledImage != null)
+        {
+            energyFilledImage.fillAmount = ratio;
+        }
+
+        if (sprintEnergyFilledImage != null)
+        {
+            sprintEnergyFilledImage.fillAmount = ratio;
+        }
+    }
+
+
+    // =========================================================
+    // DUST REFERENCE
+    // =========================================================
+
+    private void ResolveDustReference()
+    {
+        if (sprintDust != null &&
+            sprintDust.gameObject.scene.IsValid())
+        {
+            return;
+        }
+
+        ParticleSystem[] systems =
+            transform.root.GetComponentsInChildren<ParticleSystem>(true);
+
+        // Running_Dust ismini ara.
+        foreach (ParticleSystem ps in systems)
+        {
+            if (ps == null)
+                continue;
+
+            if (string.Equals(
+                    ps.gameObject.name,
+                    "Running_Dust",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                sprintDust = ps;
+                return;
+            }
+        }
+
+        // Alternatif olarak Dust ismini ara.
+        foreach (ParticleSystem ps in systems)
+        {
+            if (ps == null)
+                continue;
+
+            if (ps.gameObject.name.IndexOf(
+                    "dust",
+                    StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                sprintDust = ps;
+                return;
+            }
+        }
+    }
+
+
+    // =========================================================
+    // DUST HIERARCHY
+    // =========================================================
+
+    private void ActivateDustSubtree(Transform root)
+    {
+        if (root == null)
+            return;
+
+        if (!root.gameObject.activeSelf)
+        {
+            root.gameObject.SetActive(true);
+        }
+
+        for (int i = 0; i < root.childCount; i++)
+        {
+            ActivateDustSubtree(root.GetChild(i));
+        }
+    }
+
+
+    // =========================================================
+    // DUST START
+    // =========================================================
+
+    private void StartDust()
+    {
+        if (sprintDust == null)
+        {
+            ResolveDustReference();
+        }
+
+        if (sprintDust == null)
+        {
+            if (!_warnedMissingDust)
+            {
+                Debug.LogWarning(
+                    "[PlayerSprint] Running_Dust bulunamadi.",
+                    this
+                );
+
+                _warnedMissingDust = true;
+            }
+
+            return;
+        }
+
+        // Dust objesini aktif et.
+        ActivateDustSubtree(sprintDust.transform);
+
+        if (!sprintDust.gameObject.activeInHierarchy)
+        {
+            if (!_warnedInactiveDust)
+            {
+                Debug.LogWarning(
+                    "[PlayerSprint] Dust parent objesi inactive.",
+                    sprintDust.gameObject
+                );
+
+                _warnedInactiveDust = true;
+            }
+
+            return;
+        }
+
+        // Particle ayarlari.
+        var main = sprintDust.main;
+
+        if (forceDustLoop)
+        {
+            main.loop = true;
+        }
+
+        var emission = sprintDust.emission;
+
+        if (forceDustEmission)
+        {
+            emission.enabled = true;
+        }
+
+        // Her sprint baslangicinda temiz restart.
+        sprintDust.Stop(
+            true,
+            ParticleSystemStopBehavior.StopEmittingAndClear
+        );
+
+        sprintDust.Play(true);
+
+        if (debugDust)
+        {
+            Debug.Log(
+                "[PlayerSprint] DUST RESTART | " +
+                "Playing: " + sprintDust.isPlaying +
+                " | Emitting: " + sprintDust.isEmitting,
+                sprintDust.gameObject
+            );
+        }
+    }
+
+
+    // =========================================================
+    // DUST STOP
+    // =========================================================
+
+    private void StopDust(bool clear)
+    {
+        if (sprintDust == null)
+            return;
+
+        ParticleSystemStopBehavior behavior =
+            clear
+                ? ParticleSystemStopBehavior.StopEmittingAndClear
+                : ParticleSystemStopBehavior.StopEmitting;
+
+        sprintDust.Stop(true, behavior);
+    }
+
+
+    // =========================================================
+    // START SPRINT PARTICLES
+    // =========================================================
+
+    private void StartSprintParticles()
+    {
+        // Speed Lines
+        if (sprintSpeedLines != null &&
+            !sprintSpeedLines.isPlaying)
+        {
+            sprintSpeedLines.Play(true);
+        }
+
+        // Dust
+        StartDust();
+    }
+
+
+    // =========================================================
+    // STOP SPRINT PARTICLES
+    // =========================================================
+
+    private void StopSprintParticles(bool clear)
+    {
+        ParticleSystemStopBehavior behavior =
+            clear
+                ? ParticleSystemStopBehavior.StopEmittingAndClear
+                : ParticleSystemStopBehavior.StopEmitting;
+
+        if (sprintSpeedLines != null)
+        {
+            sprintSpeedLines.Stop(true, behavior);
+        }
+
+        StopDust(clear);
+    }
+
+
+    // =========================================================
+    // ENERGY UPGRADE API
+    // =========================================================
+
+    public void SetMaxEnergy(float newMaxEnergy)
+    {
+        float previousRatio = NormalizedEnergy;
+
+        maxEnergy = Mathf.Max(1f, newMaxEnergy);
+
+        _currentEnergy = maxEnergy * previousRatio;
+
+        RefreshEnergyUI();
+    }
+
+
+    public void UpgradeMaxEnergy(float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        SetMaxEnergy(maxEnergy + amount);
+    }
+
+
+    public void SetEnergyDrainRate(float value)
+    {
+        energyDrainPerSecond = Mathf.Max(0f, value);
+    }
+
+
+    public void SetEnergyRegenRate(float value)
+    {
+        energyRegenPerSecond = Mathf.Max(0f, value);
+    }
+
+
+    public void RestoreEnergy(float amount)
+    {
+        _currentEnergy = Mathf.Clamp(
+            _currentEnergy + Mathf.Max(0f, amount),
+            0f,
+            maxEnergy
+        );
+
+        RefreshEnergyUI();
+    }
+
+
+    // =========================================================
+    // RESET ENERGY
+    // =========================================================
+
+    public void ResetEnergy()
+    {
+        _mustReleaseBeforeNextSprint = false;
+
+        SetSprintState(false);
+
+        IsSprinting = false;
+
+        _targetMultiplier = 1f;
+        _currentMultiplier = 1f;
+
+        _currentEnergy =
+            maxEnergy * startingEnergyRatio;
+
+        StopSprintParticles(true);
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.SetSpeedMultiplier(1f);
+        }
+
+        RefreshEnergyUI();
+    }
+
+
+    // =========================================================
+    // DISABLE
+    // =========================================================
+
+    private void OnDisable()
+    {
+        IsSprinting = false;
+        _mustReleaseBeforeNextSprint = false;
+
+        _targetMultiplier = 1f;
+        _currentMultiplier = 1f;
+
+        StopSprintParticles(true);
+
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.SetSpeedMultiplier(1f);
+        }
     }
 }

@@ -1,4 +1,4 @@
-using UnityEngine;
+/*using UnityEngine;
 
 public class PlayerVFXController : MonoBehaviour
 {
@@ -108,5 +108,204 @@ public class PlayerVFXController : MonoBehaviour
 
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ps.gameObject.SetActive(false);
+    }
+}*/
+
+using UnityEngine;
+
+public class PlayerVFXController : MonoBehaviour
+{
+    [Header("References")]
+    [SerializeField] private BoosterController boosterController;
+
+    [Header("One-Shot VFX")]
+    [SerializeField] private ParticleSystem coinVFX;
+    [SerializeField] private ParticleSystem itemPickupVFX;
+
+    [Header("Debug")]
+    [SerializeField] private bool debugVFX = false;
+
+    private int lastCoinFrame = -1;
+    private int lastItemFrame = -1;
+
+    // =====================================================
+    // INITIALIZATION
+    // =====================================================
+
+    private void Awake()
+    {
+        if (!boosterController)
+            boosterController =
+                GetComponentInParent<BoosterController>();
+
+        if (!boosterController)
+            boosterController =
+                GetComponentInChildren<BoosterController>(true);
+
+        ConfigureEffect(coinVFX);
+        ConfigureEffect(itemPickupVFX);
+
+        // ÖNEMLİ:
+        // Awake içerisinde Stop, Play, SetActive veya
+        // Destroy çağrısı yapılmıyor.
+    }
+
+    private void OnEnable()
+    {
+        if (boosterController != null)
+        {
+            boosterController.OnBoosterActivated +=
+                HandleBoosterActivated;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (boosterController != null)
+        {
+            boosterController.OnBoosterActivated -=
+                HandleBoosterActivated;
+        }
+
+        // GameObject veya Particle System kapatılmıyor.
+        lastCoinFrame = -1;
+        lastItemFrame = -1;
+    }
+
+    // =====================================================
+    // CONFIGURATION
+    // =====================================================
+
+    private static void ConfigureEffect(ParticleSystem root)
+    {
+        if (!root) return;
+
+        ParticleSystem[] systems =
+            root.GetComponentsInChildren<ParticleSystem>(true);
+
+        foreach (ParticleSystem ps in systems)
+        {
+            if (!ps) continue;
+
+            var main = ps.main;
+
+            main.loop = false;
+            main.playOnAwake = false;
+            main.stopAction = ParticleSystemStopAction.None;
+        }
+    }
+
+    // =====================================================
+    // PUBLIC API
+    // =====================================================
+
+    public void PlayPickupVFX(bool isCoin)
+    {
+        if (isCoin)
+            PlayCoinVFX();
+        else
+            PlayItemPickupVFX();
+    }
+
+    public void PlayCoinVFX()
+    {
+        if (lastCoinFrame == Time.frameCount)
+            return;
+
+        lastCoinFrame = Time.frameCount;
+
+        PlayEffect(coinVFX, "Coin");
+    }
+
+    public void PlayItemPickupVFX()
+    {
+        if (lastItemFrame == Time.frameCount)
+            return;
+
+        lastItemFrame = Time.frameCount;
+
+        PlayEffect(itemPickupVFX, "Item Pickup");
+    }
+
+    // =====================================================
+    // BOOSTER EVENT
+    // =====================================================
+
+    private void HandleBoosterActivated(ActiveBoosterEntry entry)
+    {
+        PlayItemPickupVFX();
+    }
+
+    // =====================================================
+    // EFFECT PLAYBACK
+    // =====================================================
+
+    private void PlayEffect(ParticleSystem root, string effectName)
+    {
+        if (!root)
+        {
+            Debug.LogError(
+                $"[PlayerVFX] {effectName} reference missing " +
+                "or GameObject destroyed!",
+                this
+            );
+            return;
+        }
+
+        // Efekti ve Particle System içeren child yollarını aç.
+        if (!root.gameObject.activeSelf)
+            root.gameObject.SetActive(true);
+
+        ParticleSystem[] systems =
+            root.GetComponentsInChildren<ParticleSystem>(true);
+
+        foreach (ParticleSystem ps in systems)
+        {
+            if (!ps) continue;
+
+            Transform current = ps.transform;
+
+            while (current != null &&
+                   current != root.transform.parent)
+            {
+                if (!current.gameObject.activeSelf)
+                    current.gameObject.SetActive(true);
+
+                current = current.parent;
+            }
+
+            var main = ps.main;
+            main.loop = false;
+            main.stopAction = ParticleSystemStopAction.None;
+        }
+
+        if (!root.gameObject.activeInHierarchy)
+        {
+            Debug.LogWarning(
+                $"[PlayerVFX] {effectName} parent is inactive!",
+                root
+            );
+            return;
+        }
+
+        // Yalnızca item gerçekten toplandığında
+        // Particle System yeniden başlatılır.
+        root.Stop(
+            true,
+            ParticleSystemStopBehavior.StopEmittingAndClear
+        );
+
+        root.Play(true);
+
+        if (debugVFX)
+        {
+            Debug.Log(
+                $"[PlayerVFX] {effectName} played " +
+                $"| Active: {root.gameObject.activeInHierarchy} " +
+                $"| Playing: {root.isPlaying} " +
+                $"| Alive: {root.IsAlive(true)}",
+                this
+            );
+        }
     }
 }

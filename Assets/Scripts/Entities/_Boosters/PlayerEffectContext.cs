@@ -1,27 +1,3 @@
-/*using UnityEngine;
-
-public class PlayerEffectContext : MonoBehaviour
-{
-    [Header("Targets")]
-    [SerializeField] private MagnetBoostTarget magnetTarget;
-    [SerializeField] private JumpBoostTarget jumpTarget;
-
-    public MagnetBoostTarget GetMagnetTarget()
-    {
-        if (!magnetTarget)
-            magnetTarget = GetComponentInChildren<MagnetBoostTarget>(true);
-
-        return magnetTarget;
-    }
-
-    public JumpBoostTarget GetJumpTarget()
-    {
-        if (!jumpTarget)
-            jumpTarget = GetComponentInChildren<JumpBoostTarget>(true);
-
-        return jumpTarget;
-    }
-}*/
 
 using UnityEngine;
 

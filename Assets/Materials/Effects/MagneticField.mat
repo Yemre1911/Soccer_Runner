@@ -103,8 +103,8 @@ Material:
     - _ArcIntensity: 0.78
     - _ArcSpeed: -1.5
     - _ArcThickness: 0.253
-    - _ArcTwist: 7.9
-    - _BaseAlpha: 0.018
+    - _ArcTwist: 5.1
+    - _BaseAlpha: 0
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
@@ -115,7 +115,7 @@ Material:
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
     - _DistortionSpeed: 0.79
-    - _DistortionStrength: 0.83
+    - _DistortionStrength: 1.12
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EdgeSoftness: 0.085
@@ -144,15 +144,15 @@ Material:
     - _SrcBlendAlpha: 1
     - _Surface: 0
     - _UseRingMask: 0
-    - _WaveAlpha: 0.15
+    - _WaveAlpha: 0.05
     - _WaveDensity: 5.5
     - _WaveDensity2: 3.8
-    - _WaveIntensity: 0.3
+    - _WaveIntensity: 0.32
     - _WaveIntensity2: 0.55
-    - _WaveSpeed: 1
-    - _WaveSpeed2: 1
-    - _WaveThickness: 0.22
-    - _WaveThickness2: 0.037
+    - _WaveSpeed: 1.2
+    - _WaveSpeed2: 1.5
+    - _WaveThickness: 0.46
+    - _WaveThickness2: 0.17
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
@@ -163,6 +163,6 @@ Material:
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _FieldColor: {r: 0.8803648, g: 2.6736522, b: 0.539775, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WaveColor: {r: 33.99308, g: 0, b: 7.709889, a: 1}
+    - _WaveColor: {r: 0, g: 57.490204, b: 60.590435, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
