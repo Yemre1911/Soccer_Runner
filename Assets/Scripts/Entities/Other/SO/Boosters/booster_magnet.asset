@@ -20,7 +20,7 @@ MonoBehaviour:
   minSeparationMeters: 0
   itemId: magnet_booster
   displayName: Magnet
-  icon: {fileID: 21300000, guid: 4e72e519fa0672e42852aae4fb7ca56d, type: 3}
+  icon: {fileID: 21300000, guid: f53e0d18ca45a2642a9b5381f477e1c0, type: 3}
   useType: 1
   activationMode: 0
   isDurationBased: 1

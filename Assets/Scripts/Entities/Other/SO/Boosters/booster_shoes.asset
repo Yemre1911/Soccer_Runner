@@ -20,7 +20,7 @@ MonoBehaviour:
   minSeparationMeters: 0
   itemId: jump_booster
   displayName: Jump
-  icon: {fileID: 21300000, guid: ff103a4f1cde7b246861206036a38980, type: 3}
+  icon: {fileID: 21300000, guid: 9472868bea23e7f4ca0d6962bd704eca, type: 3}
   useType: 1
   activationMode: 0
   isDurationBased: 1

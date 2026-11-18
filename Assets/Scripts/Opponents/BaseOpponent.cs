@@ -1,4 +1,4 @@
-using System.Collections;
+/*using System.Collections;
 using UnityEngine;
 
 public abstract class BaseOpponent : MonoBehaviour
@@ -199,14 +199,7 @@ public abstract class BaseOpponent : MonoBehaviour
         }
     }
 
-    /*protected float GetCurrentSpeed()
-    {
-        float worldSpeed = GameManager.Instance ? GameManager.Instance.CurrentSpeed : 0f;
-        return speed + (worldSpeed * 0.1f);
-
-    }*/
-
-    protected float GetCurrentSpeed()
+     protected float GetCurrentSpeed()
     {
         if (!syncMoveSpeedToWorld || GameManager.Instance == null)
             return speed;
@@ -236,5 +229,224 @@ public abstract class BaseOpponent : MonoBehaviour
     protected void TriggerSlide()
     {
         if (animator) animator.SetTrigger(SlideHash);
+    }
+}*/
+
+
+using System.Collections;
+using UnityEngine;
+
+public abstract class BaseOpponent : MonoBehaviour
+{
+    [Header("Base Settings")]
+    [SerializeField] protected float speed = 20f;
+
+    [Header("Runtime")]
+    [SerializeField] protected Transform targetPlayer;
+    [SerializeField] protected Animator animator;
+    protected static readonly int MirrorHash = Animator.StringToHash("Mirror");
+
+    protected static readonly int AttackHash = Animator.StringToHash("DoAttack");
+    protected static readonly int SlideHash = Animator.StringToHash("DoSlide");
+
+    protected static readonly int RunStateHash = Animator.StringToHash("Run");
+
+    protected RunnerCharacterVFX visualFX;
+
+    private bool _initRoutineRunning;
+
+    [Header("Animation Speed Sync")]
+    [SerializeField] private bool scaleAnimatorSpeed = true;
+
+    [Tooltip("Anim speed = 1 olacağı referans dünya hızı.")]
+    [SerializeField] private float worldSpeedReference = 10f;
+
+    [SerializeField] private float animatorSpeedMultiplier = 1f;
+
+    [SerializeField] private float animatorSpeedMin = 0.85f;
+    [SerializeField] private float animatorSpeedMax = 1.75f;
+
+    [Header("Movement Speed Sync")]
+    [SerializeField] private bool syncMoveSpeedToWorld = true;
+
+    [Tooltip("0 ise eski başlangıç hızı olan 10 kullanılır. GameManager InitialSpeed değişikliklerinden etkilenmez.")]
+    [SerializeField] private float worldSpeedReferenceOverride = 0f;
+
+    [SerializeField] private float moveSyncMultiplier = 1f;
+    [SerializeField] private float moveSyncExponent = 1f;
+
+    // Sabit kalibrasyon referansı.
+    // GameManager.InitialSpeed değişse bile bu değer değişmez.
+    private const float DefaultMoveSpeedReference = 10f;
+
+    protected virtual void Awake()
+    {
+        if (!animator)
+            animator = GetComponentInChildren<Animator>(true);
+
+        if (animator)
+        {
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.speed = 1f;
+            animator.enabled = true;
+        }
+
+        RunnerCharacterVFX.CharacterProfile profile =
+            this is SlidingOpponent
+                ? RunnerCharacterVFX.CharacterProfile.SlidingOpponent
+                : RunnerCharacterVFX.CharacterProfile.Opponent;
+
+        visualFX = RunnerCharacterVFX.Ensure(gameObject, profile);
+        visualFX?.SetRuntimeActive(false);
+    }
+
+    public virtual void Initialize(Transform playerTransform)
+    {
+        targetPlayer = playerTransform;
+        visualFX?.SetRuntimeActive(true);
+
+        if (animator)
+        {
+            animator.ResetTrigger(AttackHash);
+            animator.ResetTrigger(SlideHash);
+
+            bool mirror = Random.value < 0.5f;
+            animator.SetBool(MirrorHash, mirror);
+
+            if (!_initRoutineRunning)
+                StartCoroutine(CoResetAnimatorNextFrame());
+        }
+    }
+
+    private IEnumerator CoResetAnimatorNextFrame()
+    {
+        _initRoutineRunning = true;
+        yield return null;
+
+        if (!animator)
+        {
+            _initRoutineRunning = false;
+            yield break;
+        }
+
+        animator.enabled = true;
+        animator.speed = 1f;
+
+        animator.ResetTrigger(AttackHash);
+        animator.ResetTrigger(SlideHash);
+
+        animator.Rebind();
+        animator.Update(0f);
+
+        animator.Play(RunStateHash, 0, 0f);
+        animator.Update(0f);
+
+        _initRoutineRunning = false;
+    }
+
+    public virtual void OnDespawned()
+    {
+        targetPlayer = null;
+        visualFX?.SetRuntimeActive(false);
+
+        if (animator)
+        {
+            animator.ResetTrigger(AttackHash);
+            animator.ResetTrigger(SlideHash);
+            animator.speed = 1f;
+        }
+    }
+
+    private void Update()
+    {
+        if (!targetPlayer)
+            return;
+
+        UpdateAnimatorSpeed();
+
+        Move();
+        CheckOutOfBounds();
+    }
+
+    // ANIMASYON SISTEMI DEGISTIRILMEDI.
+    private void UpdateAnimatorSpeed()
+    {
+        if (!scaleAnimatorSpeed || !animator)
+            return;
+
+        if (GameManager.Instance == null)
+            return;
+
+        float world = GameManager.Instance.CurrentSpeed;
+
+        float reference = worldSpeedReference > 0.01f
+            ? worldSpeedReference
+            : GameManager.Instance.InitialSpeed;
+
+        if (reference <= 0.01f)
+        {
+            animator.speed = 1f;
+            return;
+        }
+
+        float scale = world / reference;
+        scale = Mathf.Max(0f, scale);
+
+        float eased = Mathf.Sqrt(scale);
+
+        float animSpeed = eased * animatorSpeedMultiplier;
+
+        animator.speed = Mathf.Clamp(
+            animSpeed,
+            animatorSpeedMin,
+            animatorSpeedMax
+        );
+    }
+
+    protected abstract void Move();
+
+    protected virtual void CheckOutOfBounds()
+    {
+        if (transform.position.z < targetPlayer.position.z - 10f)
+        {
+            if (ObjectPooler.Instance)
+                ObjectPooler.Instance.NotifyDespawned(this);
+
+            OnDespawned();
+            gameObject.SetActive(false);
+        }
+    }
+
+    // GUNCELLENEN BOLUM:
+    // Rakip hareket hizi artik InitialSpeed referansina bagli degil.
+    protected float GetCurrentSpeed()
+    {
+        if (!syncMoveSpeedToWorld || GameManager.Instance == null)
+            return speed;
+
+        float world = GameManager.Instance.CurrentSpeed;
+
+        float reference = worldSpeedReferenceOverride > 0.01f
+            ? worldSpeedReferenceOverride
+            : DefaultMoveSpeedReference;
+
+        float scale = world / reference;
+
+        scale = Mathf.Pow(scale, moveSyncExponent);
+
+        return speed * scale * moveSyncMultiplier;
+    }
+
+    protected void TriggerAttack()
+    {
+        if (animator)
+            animator.SetTrigger(AttackHash);
+    }
+
+    protected void TriggerSlide()
+    {
+        if (animator)
+            animator.SetTrigger(SlideHash);
     }
 }
