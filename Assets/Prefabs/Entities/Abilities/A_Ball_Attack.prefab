@@ -63,7 +63,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 513
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: b133a2673e707f94bafcca8fa255cbf1, type: 2}
@@ -238,6 +238,7 @@ MonoBehaviour:
   scaleDownDuration: 0.2
   endScaleMultiplier: 0
   disableSpinWhileAttract: 1
+  allowMagnetCollect: 0
   effects:
   - {fileID: -8467579420524312022}
 --- !u!114 &7830152352505174690
