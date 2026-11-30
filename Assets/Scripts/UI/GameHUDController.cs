@@ -1,107 +1,3 @@
-/*using TMPro;
-using UnityEngine;
-
-public class GameHUDController : MonoBehaviour
-{
-    [Header("UI")]
-    [SerializeField] private TMP_Text difficultyText;
-    [SerializeField] private TMP_Text scoreText;
-    [SerializeField] private TMP_Text goldText;
-
-    [Header("Score Appearance")]
-    [SerializeField] private Color sprintScoreColor =
-        new Color(0.65f, 1f, 0.55f, 1f);
-
-    private int _score;
-    private int _gold;
-
-    private Color _normalScoreColor;
-    private bool _sprintColorActive;
-
-    private void Awake()
-    {
-        if (scoreText)
-            _normalScoreColor = scoreText.color;
-
-        RefreshAll();
-    }
-
-    public void SetDifficulty(Difficulty difficulty)
-    {
-        if (difficultyText)
-            difficultyText.text = $"{difficulty}";
-    }
-
-    // ===========================================
-    // SCORE
-    // ===========================================
-
-    public void SetScore(int score)
-    {
-        _score = Mathf.Max(0, score);
-        RefreshScoreText();
-    }
-
-    private void RefreshScoreText()
-    {
-        if (!scoreText)
-            return;
-
-        // En az 7 basamak:
-        // 0000000, 0000001, 0000125...
-        // 7 basamagi asarsa sayi kesilmez.
-        scoreText.text = _score.ToString("D7");
-    }
-
-    public void SetSprintActive(bool active)
-    {
-        if (_sprintColorActive == active)
-            return;
-
-        _sprintColorActive = active;
-
-        if (scoreText)
-        {
-            scoreText.color = active
-                ? sprintScoreColor
-                : _normalScoreColor;
-        }
-    }
-
-    // ===========================================
-    // GOLD
-    // ===========================================
-
-    public void SetGold(int gold)
-    {
-        _gold = Mathf.Max(0, gold);
-
-        if (goldText)
-            goldText.text = _gold.ToString();
-    }
-
-    // ===========================================
-    // REFRESH
-    // ===========================================
-
-    public void RefreshAll()
-    {
-        RefreshScoreText();
-
-        if (goldText)
-            goldText.text = _gold.ToString();
-
-        if (scoreText)
-        {
-            scoreText.color = _sprintColorActive
-                ? sprintScoreColor
-                : _normalScoreColor;
-        }
-    }
-}
-*/
-
-
 using System.Globalization;
 using TMPro;
 using UnityEngine;
@@ -120,9 +16,9 @@ public class GameHUDController : MonoBehaviour
     [Header("Score Digits")]
     [SerializeField] private bool useFixedWidthDigits = true;
 
-    [Tooltip("Rakamlarin sabit genisligi. 0.75 = font boyutunun %75'i.")]
+    [Tooltip("Her skor basamağının genişliği. 0.75 = font boyutunun %75'i.")]
     [Range(0.4f, 1.5f)]
-    [SerializeField] private float digitWidthEm = 0.75f;
+    [SerializeField] private float digitWidthEm = 0.55f;
 
     [Header("Diagnostics")]
     [SerializeField] private bool logScoreDecreases = true;
@@ -154,37 +50,96 @@ public class GameHUDController : MonoBehaviour
         if (scoreText)
         {
             _normalScoreColor = scoreText.color;
-
-            // mspace etiketinin calismasi icin gerekli.
             scoreText.richText = true;
+
+            if (useFixedWidthDigits)
+            {
+                // Skor değişirken font boyutu ve satır sayısı sabit kalsın.
+                scoreText.enableAutoSizing = false;
+                scoreText.enableWordWrapping = false;
+
+                string width = digitWidthEm.ToString(
+                    "0.###", CultureInfo.InvariantCulture
+                );
+
+                _scorePrefix = "<mspace=" + width + "em>";
+                _scoreSuffix = "</mspace>";
+
+                scoreText.OnPreRenderText += AlignScoreDigits;
+            }
         }
 
-        BuildScoreFormatting();
         RefreshAll();
     }
 
-    private void BuildScoreFormatting()
+    private void OnDestroy()
     {
-        if (useFixedWidthDigits)
-        {
-            string width = digitWidthEm.ToString(
-                "0.###",
-                CultureInfo.InvariantCulture
-            );
-
-            _scorePrefix = "<mspace=" + width + "em>";
-            _scoreSuffix = "</mspace>";
-        }
-        else
-        {
-            _scorePrefix = "";
-            _scoreSuffix = "";
-        }
+        if (scoreText)
+            scoreText.OnPreRenderText -= AlignScoreDigits;
     }
 
-    // =====================================================
-    // SCORE OWNERSHIP
-    // =====================================================
+    private void AlignScoreDigits(TMP_TextInfo textInfo)
+    {
+        int count = textInfo.characterCount;
+        if (count == 0)
+            return;
+
+        Rect rect = scoreText.rectTransform.rect;
+        Vector4 margin = scoreText.margin;
+
+        float left = rect.xMin + margin.x;
+        float right = rect.xMax - margin.z;
+        float cellWidth = scoreText.fontSize * digitWidthEm;
+        float rowWidth = count * cellWidth;
+        float startX = left;
+
+        // Sabit hücre dizisini Inspector'daki hizaya yerleştir.
+        switch (scoreText.horizontalAlignment)
+        {
+            case HorizontalAlignmentOptions.Center:
+            case HorizontalAlignmentOptions.Geometry:
+                startX = (left + right - rowWidth) * 0.5f;
+                break;
+
+            case HorizontalAlignmentOptions.Right:
+                startX = right - rowWidth;
+                break;
+
+            case HorizontalAlignmentOptions.Flush:
+                if (count > 1 && right - left > rowWidth)
+                    cellWidth += (right - left - rowWidth) / (count - 1);
+                break;
+        }
+
+        float firstCenterX = startX + scoreText.fontSize * digitWidthEm * 0.5f;
+
+        for (int i = 0; i < count; i++)
+        {
+            TMP_CharacterInfo digit = textInfo.characterInfo[i];
+
+            if (!digit.isVisible || digit.character < '0' || digit.character > '9')
+                continue;
+
+            Vector3[] vertices =
+                textInfo.meshInfo[digit.materialReferenceIndex].vertices;
+
+            int v = digit.vertexIndex;
+
+            // Dört köşenin merkezi, italik/eğik rakamlarda da kullanılabilir.
+            float currentCenterX = (
+                vertices[v].x +
+                vertices[v + 1].x +
+                vertices[v + 2].x +
+                vertices[v + 3].x
+            ) * 0.25f;
+
+            float targetCenterX = firstCenterX + i * cellWidth;
+            float offsetX = targetCenterX - currentCenterX;
+
+            for (int corner = 0; corner < 4; corner++)
+                vertices[v + corner].x += offsetX;
+        }
+    }
 
     public bool RegisterScoreOwner(RunScoreController owner)
     {
@@ -197,7 +152,6 @@ public class GameHUDController : MonoBehaviour
                 "[GameHUDController] Multiple score controllers!",
                 this
             );
-
             return false;
         }
 
@@ -211,20 +165,13 @@ public class GameHUDController : MonoBehaviour
             _scoreOwner = null;
     }
 
-    // =====================================================
-    // MANAGED SCORE
-    // =====================================================
-
-    public void SetScoreFromOwner(
-        int score,
-        RunScoreController owner)
+    public void SetScoreFromOwner(int score, RunScoreController owner)
     {
-        if (_scoreOwner != owner || !owner)
+        if (!owner || _scoreOwner != owner)
             return;
 
         int nextScore = Mathf.Max(0, score);
 
-        // Normal kosuda skor geriye gitmez.
         if (nextScore < _score)
         {
             if (logScoreDecreases)
@@ -244,20 +191,13 @@ public class GameHUDController : MonoBehaviour
 
     public void ResetScoreFromOwner(RunScoreController owner)
     {
-        if (_scoreOwner != owner || !owner)
+        if (!owner || _scoreOwner != owner)
             return;
 
         AssignScore(0);
         _warnedLegacyWrite = false;
     }
 
-    // =====================================================
-    // LEGACY API
-    // =====================================================
-
-    // Eski scriptlerle API uyumlulugu korunuyor.
-    // Aktif RunScoreController varsa ikinci bir
-    // script skorun gorunumunu bozamaz.
     public void SetScore(int score)
     {
         if (_scoreOwner)
@@ -294,10 +234,6 @@ public class GameHUDController : MonoBehaviour
         AssignScore(nextScore);
     }
 
-    // =====================================================
-    // SCORE RENDERING
-    // =====================================================
-
     private void AssignScore(int value)
     {
         if (_score == value && IsScoreDisplayCorrect)
@@ -309,21 +245,13 @@ public class GameHUDController : MonoBehaviour
 
     private void RefreshScoreText()
     {
-        string digits = _score.ToString("D7");
-
-        // Ornek:
-        // <mspace=0.75em>0000954</mspace>
-        //
-        // TMP her rakami ayni genislikte yerlestirir.
-        _expectedScoreText =
-            _scorePrefix + digits + _scoreSuffix;
+        string digits = _score.ToString("D7", CultureInfo.InvariantCulture);
+        _expectedScoreText = _scorePrefix + digits + _scoreSuffix;
 
         if (scoreText)
             scoreText.text = _expectedScoreText;
     }
 
-    // Baska bir script TMP.text'i dogrudan
-    // degistirirse, mevcut skoru geri yazar.
     public void EnsureOwnedScoreDisplay(RunScoreController owner)
     {
         if (!owner || _scoreOwner != owner)
@@ -333,19 +261,11 @@ public class GameHUDController : MonoBehaviour
             scoreText.text = _expectedScoreText;
     }
 
-    // =====================================================
-    // DIFFICULTY
-    // =====================================================
-
     public void SetDifficulty(Difficulty difficulty)
     {
         if (difficultyText)
-            difficultyText.text = $"{difficulty}";
+            difficultyText.text = difficulty.ToString();
     }
-
-    // =====================================================
-    // SPRINT
-    // =====================================================
 
     public void SetSprintActive(bool active)
     {
@@ -353,18 +273,18 @@ public class GameHUDController : MonoBehaviour
             return;
 
         _sprintColorActive = active;
+        RefreshScoreColor();
+    }
 
+    private void RefreshScoreColor()
+    {
         if (scoreText)
         {
-            scoreText.color = active
+            scoreText.color = _sprintColorActive
                 ? sprintScoreColor
                 : _normalScoreColor;
         }
     }
-
-    // =====================================================
-    // GOLD
-    // =====================================================
 
     public void SetGold(int gold)
     {
@@ -374,22 +294,12 @@ public class GameHUDController : MonoBehaviour
             goldText.text = _gold.ToString();
     }
 
-    // =====================================================
-    // REFRESH
-    // =====================================================
-
     public void RefreshAll()
     {
         RefreshScoreText();
+        RefreshScoreColor();
 
         if (goldText)
             goldText.text = _gold.ToString();
-
-        if (scoreText)
-        {
-            scoreText.color = _sprintColorActive
-                ? sprintScoreColor
-                : _normalScoreColor;
-        }
     }
 }
