@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 1535725929677404020}
   - component: {fileID: 4969521799797468087}
   - component: {fileID: -8905949230559559375}
+  - component: {fileID: 5492166768227397052}
   m_Layer: 0
   m_Name: A_Shock
   m_TagString: Untagged
@@ -151,6 +152,7 @@ MonoBehaviour:
   allowMagnetCollect: 0
   effects:
   - {fileID: -8905949230559559375}
+  - {fileID: 5492166768227397052}
 --- !u!114 &4969521799797468087
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -177,6 +179,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrantItemPickupEffect
   itemDefinition: {fileID: 11400000, guid: e0dd38330e2ff2f4b9a1c52344d3b6d5, type: 2}
+--- !u!114 &5492166768227397052
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5042986048425160055}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36c13afdb620fe4468b9142be5c0fbf5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RefillSprintEnergyPickupEffect
 --- !u!1001 &7465973186940557892
 PrefabInstance:
   m_ObjectHideFlags: 0
