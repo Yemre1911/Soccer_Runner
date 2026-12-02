@@ -11379,7 +11379,6 @@ MonoBehaviour:
   lateralMovement: {fileID: 1781460024}
   playerSprint: {fileID: 1781460027}
   combatState: {fileID: 1781460028}
-  hitResolver: {fileID: 1331922901}
   cameraShake: {fileID: 1780024328}
   speedDivisor: 10
   minAnimSpeed: 0.7
@@ -16811,6 +16810,37 @@ MonoBehaviour:
   shakeDistance: 12
   shakeFrequency: 22
   collisionColor: {r: 1, g: 0.12, b: 0.12, a: 1}
+--- !u!1 &636396779
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 636396780}
+  m_Layer: 0
+  m_Name: ThreatCenter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &636396780
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 636396779}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.541, z: -0.233}
+  m_LocalScale: {x: 0.56867, y: 0.56867, z: 0.56867}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1781460023}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &637479023
 GameObject:
   m_ObjectHideFlags: 0
@@ -20115,6 +20145,59 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 822379545}
   m_CullTransparentMesh: 1
+--- !u!1 &828676001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 828676002}
+  - component: {fileID: 828676003}
+  m_Layer: 0
+  m_Name: OffscreenThreats_Code
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &828676002
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828676001}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1616155381}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &828676003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828676001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77e6f433abe9526468c69bd83a37be89, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OffscreenThreatIndicator
+  gameplayCamera: {fileID: 917066089}
+  playerRoot: {fileID: 1781460023}
+  playerCenter: {fileID: 636396780}
+  needlePrefab: {fileID: 7753342227009350557, guid: 04d556561b3355340884360f2a3862fa, type: 3}
+  ringRadius: 300
 --- !u!1 &832207272
 GameObject:
   m_ObjectHideFlags: 0
@@ -21773,7 +21856,7 @@ GameObject:
   - component: {fileID: 917066096}
   m_Layer: 0
   m_Name: Main Camera
-  m_TagString: Untagged
+  m_TagString: MainCamera
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -28633,6 +28716,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameOver
   activeBall: {fileID: 878252872}
+  boosterController: {fileID: 1781460032}
+  gameplayUIExitController: {fileID: 1772111782}
+  gameplayCamera: {fileID: 917066089}
   stopWorldDelay: 1.5
 --- !u!114 &1331922903
 MonoBehaviour:
@@ -33588,6 +33674,42 @@ MonoBehaviour:
   randomAngleVariation: 0.15
   verticalBobAmount: 1.28
   verticalBobFrequency: 0.79
+--- !u!1 &1616155380
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1616155381}
+  m_Layer: 0
+  m_Name: OffscreenThreats
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1616155381
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1616155380}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 828676002}
+  m_Father: {fileID: 1686852193}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1617019156
 GameObject:
   m_ObjectHideFlags: 0
@@ -34565,6 +34687,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1616155381}
   - {fileID: 391079000}
   - {fileID: 1150061400}
   - {fileID: 502576793}
@@ -36143,6 +36266,7 @@ Transform:
   - {fileID: 1274032086}
   - {fileID: 1129587068}
   - {fileID: 1652062499}
+  - {fileID: 636396780}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1781460024
@@ -37180,7 +37304,6 @@ MonoBehaviour:
   lateralMovement: {fileID: 1781460024}
   playerSprint: {fileID: 1781460027}
   combatState: {fileID: 1781460028}
-  hitResolver: {fileID: 1331922901}
   cameraShake: {fileID: 1780024328}
   speedDivisor: 10
   minAnimSpeed: 0.7
