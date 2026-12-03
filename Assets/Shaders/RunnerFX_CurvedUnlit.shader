@@ -2,6 +2,7 @@ Shader "SoccerRunner/CurvedUnlitFX"
 {
     Properties
     {
+        _GlowDepthPush("Glow Depth Push", Float) = 0
         // ================================================================
         // BASE
         // ================================================================
@@ -175,7 +176,9 @@ Shader "SoccerRunner/CurvedUnlitFX"
             // ============================================================
 
             CBUFFER_START(UnityPerMaterial)
-
+                
+                float _GlowDepthPush;
+                
                 float4 _BaseMap_ST;
 
                 half4 _BaseColor;
@@ -334,7 +337,15 @@ Shader "SoccerRunner/CurvedUnlitFX"
                         output.positionCS.z
                     );
 
+                
+                if (_GlowDepthPush > 0.0)
+                {
+                    float3 depthPositionVS = TransformWorldToView(positionWS);
+                    depthPositionVS.z -= _GlowDepthPush;
 
+                    float4 depthPositionCS = mul(UNITY_MATRIX_P, float4(depthPositionVS, 1.0));
+                    output.positionCS.z = depthPositionCS.z * (output.positionCS.w / depthPositionCS.w);
+                }
                 return output;
             }
 

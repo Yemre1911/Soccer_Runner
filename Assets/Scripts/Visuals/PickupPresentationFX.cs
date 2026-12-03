@@ -5,214 +5,104 @@ using UnityEngine.Rendering;
 [DisallowMultipleComponent]
 public sealed class PickupPresentationFX : MonoBehaviour
 {
-    private const string DefaultGlowSpritePath =
-        "SoccerRunnerFX/PickupGlowSprite";
+    private const string DefaultGlowSpritePath = "SoccerRunnerFX/PickupGlowSprite";
+    private const string CoinGlowSpritePath = "SoccerRunnerFX/CoinGlowSprite";
+    private const string GlowChildName = "__FX_PickupGlowSprite";
+    private const string CurvedShaderName = "SoccerRunner/CurvedUnlitFX";
 
-    private const string CoinGlowSpritePath =
-        "SoccerRunnerFX/CoinGlowSprite";
-
-    private const string GlowChildName =
-        "__FX_PickupGlowSprite";
-
-    private const string CurvedShaderName =
-        "SoccerRunner/CurvedUnlitFX";
-
-
-    // =========================================================
-    // SHARED ASSETS
-    // =========================================================
+    private static readonly int GlowDepthPushId = Shader.PropertyToID("_GlowDepthPush");
 
     private static Sprite _sharedDefaultGlowSprite;
     private static Sprite _sharedCoinGlowSprite;
-
     private static Material _sharedDefaultGlowMaterial;
     private static Material _sharedCoinGlowMaterial;
 
-
-    // =========================================================
-    // NORMAL PICKUP SETTINGS
-    // =========================================================
-
     [Header("NORMAL PICKUP - Position")]
-
-    [SerializeField]
-    private Vector3 normalCenterOffset =
-        new Vector3(0f, 2f, 0f);
-
-    [SerializeField, Min(0f)]
-    private float normalBehindDistance = 0.08f;
-
+    [SerializeField] private Vector3 normalCenterOffset = new Vector3(0f, 2f, 0f);
+    [SerializeField, Min(0f)] private float normalBehindDistance = 0.08f;
 
     [Header("NORMAL PICKUP - Visual")]
+    [SerializeField] private Vector3 normalLocalScale =
+        new Vector3(0.944104731f, 0.944104731f, 3.11554551f);
 
-    [SerializeField]
-    private Vector3 normalLocalScale =
-        new Vector3(
-            0.944104731f,
-            0.944104731f,
-            3.11554551f
-        );
+    [SerializeField] private Color normalColor = new Color32(255, 245, 96, 90);
+    [SerializeField] private float normalRotationSpeed = 90f;
 
-    [SerializeField]
-    private Color normalColor =
-        new Color32(
-            255,
-            245,
-            96,
-            90
-        );
-
-    [SerializeField]
-    private float normalRotationSpeed = 90f;
-
-
-    // =========================================================
-    // COIN SETTINGS
-    // =========================================================
+    [Header("BOOSTER / ABILITY - Glow")]
+    [SerializeField, Min(0f)] private float glowDepthPush = 2f;
+    [SerializeField, Range(0f, 0.25f)] private float glowPulseAmount = 0.15f; //0.07
+    [SerializeField, Min(0f)] private float glowPulseFrequency = 1.8f; //1.2
 
     [Header("COIN - Position")]
-
-    [SerializeField]
-    private Vector3 coinCenterOffset =
-        new Vector3(0f, 0.90f, 0f);
+    [SerializeField] private Vector3 coinCenterOffset = new Vector3(0f, 0.90f, 0f);
 
     [Tooltip("Coin glow'un coin'e göre local Z mesafesi.")]
-    [SerializeField, Min(0f)]
-    private float coinBehindDistance = 0.06f;
-
+    [SerializeField, Min(0f)] private float coinBehindDistance = 0.06f;
 
     [Header("COIN - Visual")]
+    [SerializeField] private Vector3 coinLocalScale =
+        new Vector3(2.89092922f, 2.89092922f, 9.46122265f);
 
-    [SerializeField]
-    private Vector3 coinLocalScale =
-        new Vector3(
-            2.89092922f,
-            2.89092922f,
-            9.46122265f
-        );
+    [SerializeField] private Color coinColor = new Color32(255, 164, 36, 188);
 
-    [SerializeField]
-    private Color coinColor =
-        new Color32(
-            255,
-            164,
-            36,
-            188
-        );
-
-    /*
-     * Önceki prefab / Inspector serialized verisini
-     * bozmamak için alanı tutuyoruz.
-     *
-     * Coin artık kendi ekstra dönüşünü yapmadığı için
-     * runtime'da kullanılmıyor.
-     */
-    [SerializeField, HideInInspector]
-    private float coinRotationSpeed = 55f;
-
-
-    // =========================================================
-    // COMMON
-    // =========================================================
+    // Eski prefab verisini korur.
+    [SerializeField, HideInInspector] private float coinRotationSpeed = 55f;
 
     [Header("Common")]
-
-    [SerializeField]
-    private int sortingOrder = 0;
-
-
-    // =========================================================
-    // RUNTIME
-    // =========================================================
+    [SerializeField] private int sortingOrder = 0;
 
     private bool _initialized;
     private bool _isCoin;
+    private bool _isBoosterOrAbility;
+    private bool _useShaderDepth;
 
     private Transform _glowTransform;
     private SpriteRenderer _glowRenderer;
+    private MaterialPropertyBlock _glowProperties;
 
-    private Quaternion _cameraRotation =
-        Quaternion.identity;
-
-    private Vector3 _cameraForward =
-        Vector3.forward;
-
+    private Quaternion _cameraRotation = Quaternion.identity;
+    private Vector3 _cameraForward = Vector3.forward;
     private float _rotationAngle;
 
-
-    // =========================================================
-    // PUBLIC API
-    // =========================================================
-
-    public static PickupPresentationFX Ensure(
-        GameObject item,
-        string poolId
-    )
+    public static PickupPresentationFX Ensure(GameObject item, string poolId)
     {
         if (item == null)
             return null;
 
-        PickupPresentationFX fx =
-            item.GetComponent<PickupPresentationFX>();
+        PickupPresentationFX fx = item.GetComponent<PickupPresentationFX>();
 
         if (fx == null)
-        {
-            fx =
-                item.AddComponent<PickupPresentationFX>();
-        }
+            fx = item.AddComponent<PickupPresentationFX>();
 
         fx.Configure(poolId);
-
         return fx;
     }
 
-
     public void Configure(string poolId)
     {
-        string id =
-            poolId ?? string.Empty;
-
-        _isCoin =
-            id.IndexOf(
-                "coin",
-                StringComparison.OrdinalIgnoreCase
-            ) >= 0;
+        string id = poolId ?? string.Empty;
+        _isCoin = id.IndexOf("coin", StringComparison.OrdinalIgnoreCase) >= 0;
+        _isBoosterOrAbility =
+            id.Length > 0 &&
+            !_isCoin &&
+            !string.Equals(id, "Gem", StringComparison.OrdinalIgnoreCase);
 
         if (!_initialized)
         {
-            Initialize();
+            CleanupOldEffects();
+            CacheCamera();
+            LoadSharedAssets();
+            CreateGlow();
+            _initialized = true;
         }
 
-        ApplySettings();
-
-        /*
-         * Coin local olarak parent'a bağlı.
-         * Normal pickup ise world-space billboard sistemi.
-         */
-        if (_isCoin)
-        {
-            ApplyCoinTransform();
-        }
-        else
-        {
-            ApplyNormalTransformImmediate();
-        }
+        RefreshGlow();
     }
-
-
-    // =========================================================
-    // UNITY
-    // =========================================================
 
     private void Awake()
     {
-        _rotationAngle =
-            Mathf.Repeat(
-                Mathf.Abs(GetInstanceID()) * 17.13f,
-                360f
-            );
+        _rotationAngle = Mathf.Repeat(Mathf.Abs(GetInstanceID()) * 17.13f, 360f);
     }
-
 
     private void OnEnable()
     {
@@ -220,619 +110,219 @@ public sealed class PickupPresentationFX : MonoBehaviour
             return;
 
         CacheCamera();
-
-        ApplySettings();
-
-        if (_isCoin)
-        {
-            ApplyCoinTransform();
-        }
-        else
-        {
-            ApplyNormalTransformImmediate();
-        }
+        RefreshGlow();
     }
-
 
     private void LateUpdate()
     {
-        if (!_initialized)
-            return;
-
-        if (_glowTransform == null)
-            return;
-
-        if (_glowRenderer == null)
-            return;
-
-        if (!_glowRenderer.enabled)
-            return;
-
-
-        // =====================================================
-        // COIN
-        // =====================================================
-
-        /*
-         * Coin glow parent'ın child'ı.
-         *
-         * Coin için hiçbir world rotation yazmıyoruz.
-         * Kamera rotation'ı kullanmıyoruz.
-         * Ekstra rotation animasyonu yapmıyoruz.
-         *
-         * Böylece coin mesh/root ne yapıyorsa
-         * glow da aynısını yapıyor.
-         */
-        if (_isCoin)
+        if (!_initialized || _isCoin || !_glowTransform ||
+            !_glowRenderer || !_glowRenderer.enabled)
         {
             return;
         }
-
-
-        // =====================================================
-        // NORMAL PICKUP POSITION
-        // =====================================================
-
-        Vector3 center =
-            transform.position +
-            transform.TransformVector(
-                normalCenterOffset
-            );
-
-
-        _glowTransform.position =
-            center +
-            (
-                _cameraForward *
-                normalBehindDistance
-            );
-
-
-        // =====================================================
-        // NORMAL PICKUP ROTATION
-        // =====================================================
 
         if (normalRotationSpeed != 0f)
         {
-            _rotationAngle =
-                Mathf.Repeat(
-                    _rotationAngle +
-                    normalRotationSpeed * Time.deltaTime,
-                    360f
-                );
+            _rotationAngle = Mathf.Repeat(
+                _rotationAngle + normalRotationSpeed * Time.deltaTime,
+                360f
+            );
         }
 
+        ApplyNormalTransform();
 
-        /*
-         * Normal pickup glow:
-         *
-         * - item rotation'ından bağımsız
-         * - kameraya dönük
-         * - kendi Z ekseninde saat gibi döner
-         */
-        _glowTransform.rotation =
-            _cameraRotation *
-            Quaternion.Euler(
-                0f,
-                0f,
-                _rotationAngle
-            );
+        if (_isBoosterOrAbility)
+            ApplyGlowPulse();
     }
 
-
 #if UNITY_EDITOR
-
     private void OnValidate()
     {
-        if (_glowTransform == null)
-        {
-            Transform child =
-                transform.Find(
-                    GlowChildName
-                );
+        if (!_glowTransform)
+            _glowTransform = transform.Find(GlowChildName);
 
-            if (child != null)
-            {
-                _glowTransform =
-                    child;
-
-                _glowRenderer =
-                    child.GetComponent<SpriteRenderer>();
-            }
-        }
-
-        if (_glowTransform == null)
+        if (!_glowTransform)
             return;
 
         LoadSharedAssets();
-
-        ApplySettings();
-
-        if (_isCoin)
-        {
-            ApplyCoinTransform();
-        }
-        else
-        {
-            ApplyNormalTransformImmediate();
-        }
+        RefreshGlow();
     }
-
 #endif
-
-
-    // =========================================================
-    // INITIALIZE
-    // =========================================================
-
-    private void Initialize()
-    {
-        CleanupOldEffects();
-
-        CacheCamera();
-
-        LoadSharedAssets();
-
-        CreateGlow();
-
-        _initialized = true;
-
-        ApplySettings();
-
-        if (_isCoin)
-        {
-            ApplyCoinTransform();
-        }
-        else
-        {
-            ApplyNormalTransformImmediate();
-        }
-    }
-
-
-    // =========================================================
-    // CAMERA
-    // =========================================================
 
     private void CacheCamera()
     {
-        Camera cam =
-            Camera.main;
+        Camera cam = Camera.main;
 
-        if (cam == null)
+        if (!cam)
             return;
 
-        _cameraRotation =
-            cam.transform.rotation;
-
-        _cameraForward =
-            cam.transform.forward;
+        _cameraRotation = cam.transform.rotation;
+        _cameraForward = cam.transform.forward;
     }
-
-
-    // =========================================================
-    // CREATE GLOW
-    // =========================================================
 
     private void CreateGlow()
     {
-        Transform existing =
-            transform.Find(
-                GlowChildName
-            );
+        _glowTransform = transform.Find(GlowChildName);
 
-        GameObject glowObject;
-
-        if (existing != null)
+        if (!_glowTransform)
         {
-            glowObject =
-                existing.gameObject;
-        }
-        else
-        {
-            glowObject =
-                new GameObject(
-                    GlowChildName
-                );
-
-            glowObject.transform.SetParent(
-                transform,
-                false
-            );
+            GameObject glowObject = new GameObject(GlowChildName);
+            _glowTransform = glowObject.transform;
+            _glowTransform.SetParent(transform, false);
         }
 
+        _glowRenderer = _glowTransform.GetComponent<SpriteRenderer>();
 
-        _glowTransform =
-            glowObject.transform;
+        if (!_glowRenderer)
+            _glowRenderer = _glowTransform.gameObject.AddComponent<SpriteRenderer>();
 
-
-        _glowRenderer =
-            glowObject.GetComponent<SpriteRenderer>();
-
-
-        if (_glowRenderer == null)
-        {
-            _glowRenderer =
-                glowObject.AddComponent<SpriteRenderer>();
-        }
-
-
-        _glowRenderer.shadowCastingMode =
-            ShadowCastingMode.Off;
-
-        _glowRenderer.receiveShadows =
-            false;
-
-        _glowRenderer.lightProbeUsage =
-            LightProbeUsage.Off;
-
-        _glowRenderer.reflectionProbeUsage =
-            ReflectionProbeUsage.Off;
+        _glowRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        _glowRenderer.receiveShadows = false;
+        _glowRenderer.lightProbeUsage = LightProbeUsage.Off;
+        _glowRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
     }
 
-
-    // =========================================================
-    // APPLY SETTINGS
-    // =========================================================
-
-    private void ApplySettings()
+    private void RefreshGlow()
     {
-        if (_glowTransform == null)
+        if (!_glowTransform)
             return;
 
+        if (!_glowRenderer)
+            _glowRenderer = _glowTransform.GetComponent<SpriteRenderer>();
 
-        if (_glowRenderer == null)
+        if (!_glowRenderer)
+            return;
+
+        Sprite sprite = _isCoin ? _sharedCoinGlowSprite : _sharedDefaultGlowSprite;
+        _glowRenderer.enabled = sprite != null;
+
+        if (!sprite)
+            return;
+
+        Material material = _isCoin ? _sharedCoinGlowMaterial : _sharedDefaultGlowMaterial;
+
+        _glowRenderer.sprite = sprite;
+
+        if (material)
+            _glowRenderer.sharedMaterial = material;
+
+        _glowRenderer.color = _isCoin ? coinColor : normalColor;
+        _glowRenderer.sortingOrder = sortingOrder;
+        ApplyGlowDepth();
+
+        if (_isCoin)
         {
-            _glowRenderer =
-                _glowTransform.GetComponent<SpriteRenderer>();
-
-            if (_glowRenderer == null)
-                return;
-        }
-
-
-        Sprite activeSprite =
-            _isCoin
-                ? _sharedCoinGlowSprite
-                : _sharedDefaultGlowSprite;
-
-
-        Material activeMaterial =
-            _isCoin
-                ? _sharedCoinGlowMaterial
-                : _sharedDefaultGlowMaterial;
-
-
-        Vector3 activeScale =
-            _isCoin
-                ? coinLocalScale
-                : normalLocalScale;
-
-
-        Color activeColor =
-            _isCoin
-                ? coinColor
-                : normalColor;
-
-
-        if (activeSprite == null)
-        {
-            _glowRenderer.enabled =
-                false;
-
+            _glowTransform.localPosition = coinCenterOffset + Vector3.forward * coinBehindDistance;
+            _glowTransform.localRotation = Quaternion.identity;
+            _glowTransform.localScale = coinLocalScale;
             return;
         }
 
+        ApplyNormalTransform();
+        _glowTransform.localScale = normalLocalScale;
 
-        _glowRenderer.enabled =
-            true;
-
-
-        // Sprite
-        _glowRenderer.sprite =
-            activeSprite;
-
-
-        // Material
-        if (activeMaterial != null)
-        {
-            _glowRenderer.sharedMaterial =
-                activeMaterial;
-        }
-
-
-        // Exact local scale
-        _glowTransform.localScale =
-            activeScale;
-
-
-        // Color + Alpha
-        _glowRenderer.color =
-            activeColor;
-
-
-        // Sorting
-        _glowRenderer.sortingOrder =
-            sortingOrder;
+        if (_isBoosterOrAbility && Application.isPlaying)
+            ApplyGlowPulse();
     }
 
-
-    // =========================================================
-    // COIN TRANSFORM
-    // =========================================================
-
-    private void ApplyCoinTransform()
+    private void ApplyGlowDepth()
     {
-        if (_glowTransform == null)
+        Material material = _glowRenderer.sharedMaterial;
+        bool supportsGlowDepth = material && material.HasProperty(GlowDepthPushId);
+        _useShaderDepth = _isBoosterOrAbility && supportsGlowDepth && glowDepthPush > 0f;
+
+        if (!supportsGlowDepth || (!_useShaderDepth && _glowProperties == null))
             return;
 
-
-        /*
-         * Coin glow TAMAMEN local-space.
-         *
-         * Böylece coin'in transform rotation'ını
-         * doğal olarak miras alıyor.
-         */
-
-        _glowTransform.localPosition =
-            coinCenterOffset +
-            new Vector3(
-                0f,
-                0f,
-                coinBehindDistance
-            );
-
-
-        /*
-         * Coin sprite'ın ayrıca dönmesini istemiyoruz.
-         *
-         * localRotation identity olunca yalnızca
-         * parent coin'in rotation'ını miras alıyor.
-         */
-        _glowTransform.localRotation =
-            Quaternion.identity;
-
-
-        _glowTransform.localScale =
-            coinLocalScale;
+        _glowProperties ??= new MaterialPropertyBlock();
+        _glowRenderer.GetPropertyBlock(_glowProperties);
+        _glowProperties.SetFloat(GlowDepthPushId, _useShaderDepth ? glowDepthPush : 0f);
+        _glowRenderer.SetPropertyBlock(_glowProperties);
     }
 
-
-    // =========================================================
-    // NORMAL PICKUP INITIAL TRANSFORM
-    // =========================================================
-
-    private void ApplyNormalTransformImmediate()
+    private void ApplyNormalTransform()
     {
-        if (_glowTransform == null)
-            return;
+        Vector3 center = transform.position + transform.TransformVector(normalCenterOffset);
+        float behindDistance = _useShaderDepth ? 0f : normalBehindDistance;
 
-
-        Vector3 center =
-            transform.position +
-            transform.TransformVector(
-                normalCenterOffset
-            );
-
-
-        _glowTransform.position =
-            center +
-            (
-                _cameraForward *
-                normalBehindDistance
-            );
-
-
-        _glowTransform.rotation =
-            _cameraRotation *
-            Quaternion.Euler(
-                0f,
-                0f,
-                _rotationAngle
-            );
-
-
-        _glowTransform.localScale =
-            normalLocalScale;
+        _glowTransform.position = center + _cameraForward * behindDistance;
+        _glowTransform.rotation = _cameraRotation * Quaternion.Euler(0f, 0f, _rotationAngle);
     }
 
-
-    // =========================================================
-    // LOAD SHARED ASSETS
-    // =========================================================
+    private void ApplyGlowPulse()
+    {
+        float phase = Time.time * glowPulseFrequency * 2f * Mathf.PI;
+        float scale = 1f + Mathf.Sin(phase) * glowPulseAmount;
+        _glowTransform.localScale = normalLocalScale * scale;
+    }
 
     private static void LoadSharedAssets()
     {
-        // -----------------------------------------------------
-        // SPRITES
-        // -----------------------------------------------------
+        if (!_sharedDefaultGlowSprite)
+            _sharedDefaultGlowSprite = Resources.Load<Sprite>(DefaultGlowSpritePath);
 
-        if (_sharedDefaultGlowSprite == null)
+        if (!_sharedCoinGlowSprite)
+            _sharedCoinGlowSprite = Resources.Load<Sprite>(CoinGlowSpritePath);
+
+        if (_sharedDefaultGlowMaterial && _sharedCoinGlowMaterial)
+            return;
+
+        Shader shader = Shader.Find(CurvedShaderName);
+
+        if (!shader)
         {
-            _sharedDefaultGlowSprite =
-                Resources.Load<Sprite>(
-                    DefaultGlowSpritePath
-                );
-        }
-
-
-        if (_sharedCoinGlowSprite == null)
-        {
-            _sharedCoinGlowSprite =
-                Resources.Load<Sprite>(
-                    CoinGlowSpritePath
-                );
-        }
-
-
-        // -----------------------------------------------------
-        // MATERYALLER ZATEN VARSA SHADER FIND YAPMA
-        // -----------------------------------------------------
-
-        if (
-            _sharedDefaultGlowMaterial != null &&
-            _sharedCoinGlowMaterial != null
-        )
-        {
+            Debug.LogError("[PickupPresentationFX] Shader bulunamadı: " + CurvedShaderName);
             return;
         }
 
-
-        Shader shader =
-            Shader.Find(
-                CurvedShaderName
-            );
-
-
-        if (shader == null)
-        {
-            Debug.LogError(
-                "[PickupPresentationFX] Shader bulunamadı: " +
-                CurvedShaderName
-            );
-
-            return;
-        }
-
-
-        // -----------------------------------------------------
-        // NORMAL MATERIAL
-        // -----------------------------------------------------
-
-        if (
-            _sharedDefaultGlowMaterial == null &&
-            _sharedDefaultGlowSprite != null
-        )
+        if (!_sharedDefaultGlowMaterial && _sharedDefaultGlowSprite)
         {
             _sharedDefaultGlowMaterial =
-                CreateGlowMaterial(
-                    shader,
-                    _sharedDefaultGlowSprite,
-                    "PickupGlow_Curved"
-                );
+                CreateGlowMaterial(shader, _sharedDefaultGlowSprite, "PickupGlow_Curved");
         }
 
-
-        // -----------------------------------------------------
-        // COIN MATERIAL
-        // -----------------------------------------------------
-
-        if (
-            _sharedCoinGlowMaterial == null &&
-            _sharedCoinGlowSprite != null
-        )
+        if (!_sharedCoinGlowMaterial && _sharedCoinGlowSprite)
         {
             _sharedCoinGlowMaterial =
-                CreateGlowMaterial(
-                    shader,
-                    _sharedCoinGlowSprite,
-                    "CoinGlow_Curved"
-                );
+                CreateGlowMaterial(shader, _sharedCoinGlowSprite, "CoinGlow_Curved");
         }
     }
 
-
-    // =========================================================
-    // CREATE SHARED MATERIAL
-    // =========================================================
-
-    private static Material CreateGlowMaterial(
-        Shader shader,
-        Sprite sprite,
-        string materialName
-    )
+    private static Material CreateGlowMaterial(Shader shader, Sprite sprite, string materialName)
     {
-        Material material =
-            new Material(
-                shader
-            );
+        Material material = new Material(shader)
+        {
+            name = materialName,
+            hideFlags = HideFlags.HideAndDontSave
+        };
 
-
-        material.name =
-            materialName;
-
-
-        material.hideFlags =
-            HideFlags.HideAndDontSave;
-
-
-        material.SetFloat(
-            "_SrcBlend",
-            (float)BlendMode.SrcAlpha
-        );
-
-
-        material.SetFloat(
-            "_DstBlend",
-            (float)BlendMode.OneMinusSrcAlpha
-        );
-
-
-        material.SetFloat(
-            "_ZWrite",
-            0f
-        );
-
-
-        material.SetTexture(
-            "_BaseMap",
-            sprite.texture
-        );
-
+        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_ZWrite", 0f);
+        material.SetTexture("_BaseMap", sprite.texture);
 
         return material;
     }
 
-
-    // =========================================================
-    // OLD FX CLEANUP
-    // =========================================================
-
     private void CleanupOldEffects()
     {
-        RemoveChild(
-            "__FX_PickupHalo"
-        );
-
-        RemoveChild(
-            "__FX_PickupSparkles"
-        );
-
-        RemoveChild(
-            "__FX_BlobShadow"
-        );
+        RemoveChild("__FX_PickupHalo");
+        RemoveChild("__FX_PickupSparkles");
+        RemoveChild("__FX_BlobShadow");
     }
 
-
-    private void RemoveChild(
-        string childName
-    )
+    private void RemoveChild(string childName)
     {
-        Transform child =
-            transform.Find(
-                childName
-            );
+        Transform child = transform.Find(childName);
 
-        if (child == null)
+        if (!child)
             return;
 
-
-        child.gameObject.SetActive(
-            false
-        );
-
+        child.gameObject.SetActive(false);
 
         if (Application.isPlaying)
-        {
-            Destroy(
-                child.gameObject
-            );
-        }
+            Destroy(child.gameObject);
         else
-        {
-            DestroyImmediate(
-                child.gameObject
-            );
-        }
+            DestroyImmediate(child.gameObject);
     }
 }
