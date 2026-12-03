@@ -25,7 +25,7 @@ public sealed class PickupPresentationFX : MonoBehaviour
     [SerializeField] private Vector3 normalLocalScale =
         new Vector3(0.944104731f, 0.944104731f, 3.11554551f);
 
-    [SerializeField] private Color normalColor = new Color32(255, 245, 96, 90);
+    [SerializeField] private Color normalColor = new Color32(255, 255, 255, 90);
     [SerializeField] private float normalRotationSpeed = 90f;
 
     [Header("BOOSTER / ABILITY - Glow")]
